@@ -24,11 +24,32 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build APK
-        run: gradle assembleDebug
-      - name: Rename APK
-        run: mkdir -p output && cp app/build/outputs/apk/debug/app-debug.apk output/unyil-auto-clicker.apk
+      - name: Create signing key for first release
+        run: |
+          STORE_PASS="$(openssl rand -hex 24)"
+          KEY_PASS="$(openssl rand -hex 24)"
+          keytool -genkeypair -v -keystore release-keystore.jks -storepass "$STORE_PASS" -keypass "$KEY_PASS" -alias unyil -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=UNYIL AUTO CLICKER, OU=Mobile, O=Unyil, L=Sidoarjo, ST=East Java, C=ID"
+          {
+            echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/release-keystore.jks"
+            echo "KEYSTORE_PASSWORD=$STORE_PASS"
+            echo "KEY_ALIAS=unyil"
+            echo "KEY_PASSWORD=$KEY_PASS"
+          } >> "$GITHUB_ENV"
+          {
+            echo "Keystore file: release-keystore.jks"
+            echo "Keystore password: $STORE_PASS"
+            echo "Key alias: unyil"
+            echo "Key password: $KEY_PASS"
+            echo "Keep this file and the keystore private. They are required to sign future updates."
+          } > signing-info.txt
+      - name: Build signed release APK
+        run: gradle assembleRelease
+      - name: Prepare release files
+        run: |
+          mkdir -p output
+          cp app/build/outputs/apk/release/app-release.apk output/unyil-auto-clicker-release.apk
+          cp release-keystore.jks signing-info.txt output/
       - uses: actions/upload-artifact@v4
         with:
-          name: unyil-auto-clicker
-          path: output/unyil-auto-clicker.apk
+          name: unyil-auto-clicker-release-and-signing-key
+          path: output/*
