@@ -40,19 +40,16 @@ class MainActivity : Activity() {
         xInput = field(root, "Posisi X (piksel)", "500")
         yInput = field(root, "Posisi Y (piksel)", "800")
 
-        val accessibility = Button(this).apply {
-            text = "1. AKTIFKAN IZIN AUTO CLICK"
-            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        }
-        root.addView(accessibility, matchWrap())
         root.addView(Button(this).apply {
-            text = "2. AKTIFKAN GELEMBUNG ROBOT"
+            text = "TAMPILKAN GELEMBUNG ROBOT"
             setOnClickListener {
                 if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this@MainActivity)) {
                     val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                         android.net.Uri.parse("package:" + packageName))
                     startActivity(intent)
-                    Toast.makeText(this@MainActivity, "Izinkan tampil di atas aplikasi lain, lalu kembali dan tekan tombol ini lagi.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity,
+                        "Aktifkan izin Tampilkan di atas aplikasi lain, lalu kembali ke aplikasi.",
+                        Toast.LENGTH_LONG).show()
                 } else {
                     startService(Intent(this@MainActivity, OverlayBubbleService::class.java))
                     Toast.makeText(this@MainActivity, "Gelembung UNYIL AUTO KLIK aktif.", Toast.LENGTH_SHORT).show()
@@ -60,6 +57,18 @@ class MainActivity : Activity() {
             }
         }, matchWrap())
 
+        root.addView(Button(this).apply {
+            text = "BUKA PENGATURAN AKSESIBILITAS"
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        }, matchWrap())
+
+        root.addView(TextView(this).apply {
+            text = "Izin gelembung hanya diminta saat tombol TAMPILKAN GELEMBUNG ditekan. Agar ketukan otomatis benar-benar bekerja, aktifkan layanan UNYIL AUTO KLIK secara manual di Pengaturan Aksesibilitas Android. Aplikasi tidak mengaktifkannya sendiri."
+            textSize = 12f
+            setPadding(0, 16, 0, 16)
+        }, matchWrap())
 
         val start = Button(this).apply {
             text = "▶ MULAI KLIK"
@@ -70,7 +79,7 @@ class MainActivity : Activity() {
                 getSharedPreferences("clicker", MODE_PRIVATE).edit()
                     .putLong("interval", ms).putFloat("x", x).putFloat("y", y).putBoolean("running", true).apply()
                 sendBroadcast(Intent(AutoClickService.ACTION_START).setPackage(packageName))
-                status.text = "Status: berjalan • jeda ${ms} ms"
+                status.text = "Status: perintah mulai dikirim • jeda ${ms} ms"
             }
         }
         root.addView(start, matchWrap())
@@ -85,10 +94,6 @@ class MainActivity : Activity() {
         root.addView(stop, matchWrap())
         status = TextView(this).apply { text = "Status: siap"; textSize = 16f; setPadding(0, 20, 0, 0) }
         root.addView(status, matchWrap())
-        root.addView(TextView(this).apply {
-            text = "Catatan: aktifkan layanan aksesibilitas terlebih dahulu. Mulai dengan jeda minimal 50 ms."
-            textSize = 12f; setPadding(0, 24, 0, 0)
-        }, matchWrap())
         setContentView(ScrollView(this).apply { addView(root) })
     }
 
