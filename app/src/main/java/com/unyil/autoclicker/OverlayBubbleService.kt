@@ -204,9 +204,8 @@ class OverlayBubbleService : Service() {
         attachDraggable(icon, clickParams) {
             val next = !icon.running
             icon.running = next
-            getSharedPreferences("clicker", MODE_PRIVATE).edit().putBoolean("running", next).apply()
-            val action = if (next) AutoClickService.ACTION_START else AutoClickService.ACTION_STOP
-            sendBroadcast(Intent(action).setPackage(packageName))
+            if (next) AutoClickService.start(this@OverlayBubbleService)
+            else AutoClickService.stop(this@OverlayBubbleService)
         }
     }
 
