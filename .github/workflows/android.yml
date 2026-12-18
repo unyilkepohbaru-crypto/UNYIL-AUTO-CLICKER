@@ -48,8 +48,7 @@ jobs:
         run: |
           mkdir -p output
           cp app/build/outputs/apk/release/app-release.apk output/unyil-auto-clicker-release.apk
-          cp release-keystore.jks signing-info.txt output/
       - uses: actions/upload-artifact@v4
         with:
-          name: unyil-auto-clicker-release-and-signing-key
-          path: output/*
+          name: unyil-auto-clicker-release
+          path: output/unyil-auto-clicker-release.apk
