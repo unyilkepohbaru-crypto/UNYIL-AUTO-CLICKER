@@ -24,7 +24,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(239, 247, 255))
         }
         val title = TextView(this).apply {
-            text = "UNYIL AUTO CLICKER"
+            text = "UNYIL AUTO KLIK"
             textSize = 25f
             setTextColor(Color.rgb(20, 75, 145))
             gravity = Gravity.CENTER
