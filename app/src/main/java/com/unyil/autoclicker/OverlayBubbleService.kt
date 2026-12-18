@@ -153,6 +153,7 @@ class OverlayBubbleService : Service() {
         super.onCreate()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         showRobotBubble()
+        showClickBubble()
     }
 
     private fun attachDraggable(view: View, lp: WindowManager.LayoutParams, onTap: () -> Unit) {
@@ -223,11 +224,12 @@ class OverlayBubbleService : Service() {
                 setColor(Color.WHITE); cornerRadius = 22f; setStroke(2, Color.rgb(20, 105, 190))
             }
         }
-        box.addView(TextView(this).apply {
-            text = "PENGATUR GELEMBUNG"
-            textSize = 16f; setTextColor(Color.rgb(20, 75, 145))
-            gravity = Gravity.CENTER; setPadding(4, 4, 4, 10)
-        })
+        val header = TextView(this).apply {
+            text = "GESER DI SINI • PENGATUR GELEMBUNG"
+            textSize = 14f; setTextColor(Color.rgb(20, 75, 145))
+            gravity = Gravity.CENTER; setPadding(4, 8, 4, 14)
+        }
+        box.addView(header)
         box.addView(Button(this).apply {
             text = "TAMPILKAN GELEMBUNG KLIK"
             setOnClickListener { showClickBubble(); hidePanel() }
@@ -250,6 +252,34 @@ class OverlayBubbleService : Service() {
         val p = params(250, WindowManager.LayoutParams.WRAP_CONTENT,
             px.coerceAtMost((resources.displayMetrics.widthPixels - 260).coerceAtLeast(0)), py)
         wm.addView(box, p)
+        attachPanelDraggable(header, box, p)
+    }
+
+    private fun attachPanelDraggable(handle: View, box: View, lp: WindowManager.LayoutParams) {
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        handle.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    startX = lp.x
+                    startY = lp.y
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    lp.x = (startX + event.rawX - downX).toInt()
+                        .coerceIn(0, (resources.displayMetrics.widthPixels - box.width).coerceAtLeast(0))
+                    lp.y = (startY + event.rawY - downY).toInt()
+                        .coerceAtLeast(0)
+                    try { wm.updateViewLayout(box, lp) } catch (_: Exception) {}
+                    true
+                }
+                else -> true
+            }
+        }
     }
 
     private fun hideRobotBubble() {
