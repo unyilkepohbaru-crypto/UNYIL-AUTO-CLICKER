@@ -196,19 +196,61 @@ class OverlayBubbleService : Service() {
 
     private fun showClickBubble() {
         if (clickBubble != null) return
+        val prefs = getSharedPreferences("clicker", MODE_PRIVATE)
         val icon = ClickBubbleView(this).apply {
             elevation = 14f
-            running = getSharedPreferences("clicker", MODE_PRIVATE).getBoolean("running", false)
+            running = prefs.getBoolean("running", false)
         }
         clickParams = params(62, 62, 24, 320)
         clickBubble = icon
         wm.addView(icon, clickParams)
-        attachDraggable(icon, clickParams) {
-            val next = !icon.running
-            icon.running = next
-            if (next) AutoClickService.start(this@OverlayBubbleService)
-            else AutoClickService.stop(this@OverlayBubbleService)
+
+        // Gelembung hijau adalah penanda sasaran. Titik klik disimpan tepat
+        // di tengah gelembung, dan ikut berpindah saat gelembung digeser.
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        var moved = false
+        icon.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    startX = clickParams.x
+                    startY = clickParams.y
+                    moved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (kotlin.math.abs(dx) > 6 || kotlin.math.abs(dy) > 6) moved = true
+                    clickParams.x = (startX + dx).toInt()
+                        .coerceIn(0, (resources.displayMetrics.widthPixels - 62).coerceAtLeast(0))
+                    clickParams.y = (startY + dy).toInt().coerceAtLeast(0)
+                    try { wm.updateViewLayout(icon, clickParams) } catch (_: Exception) {}
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val targetX = clickParams.x + 31f
+                    val targetY = clickParams.y + 31f
+                    prefs.edit().putFloat("x", targetX).putFloat("y", targetY).apply()
+                    if (!moved) {
+                        val next = !icon.running
+                        icon.running = next
+                        if (next) AutoClickService.start(this@OverlayBubbleService)
+                        else AutoClickService.stop(this@OverlayBubbleService)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> true
+                else -> true
+            }
         }
+        // Simpan posisi awal sebagai titik sasaran sampai pengguna menggesernya.
+        prefs.edit().putFloat("x", clickParams.x + 31f)
+            .putFloat("y", clickParams.y + 31f).apply()
     }
 
     private fun hideClickBubble() {
