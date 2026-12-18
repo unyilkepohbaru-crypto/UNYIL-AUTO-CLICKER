@@ -45,6 +45,22 @@ class MainActivity : Activity() {
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         }
         root.addView(accessibility, matchWrap())
+        root.addView(Button(this).apply {
+            text = "2. AKTIFKAN GELEMBUNG ROBOT"
+            setOnClickListener {
+                if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this@MainActivity)) {
+                    val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.parse("package:" + packageName))
+                    startActivity(intent)
+                    Toast.makeText(this@MainActivity, "Izinkan tampil di atas aplikasi lain, lalu kembali dan tekan tombol ini lagi.", Toast.LENGTH_LONG).show()
+                } else {
+                    if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(Intent(this@MainActivity, OverlayBubbleService::class.java))
+                    else startService(Intent(this@MainActivity, OverlayBubbleService::class.java))
+                    Toast.makeText(this@MainActivity, "Gelembung UNYIL AUTO KLIK aktif.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }, matchWrap())
+
 
         val start = Button(this).apply {
             text = "▶ MULAI KLIK"
