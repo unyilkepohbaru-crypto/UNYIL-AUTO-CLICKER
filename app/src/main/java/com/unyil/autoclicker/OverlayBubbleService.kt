@@ -236,12 +236,7 @@ class OverlayBubbleService : Service() {
                     val targetX = clickParams.x + 31f
                     val targetY = clickParams.y + 31f
                     prefs.edit().putFloat("x", targetX).putFloat("y", targetY).apply()
-                    if (!moved) {
-                        val next = !icon.running
-                        icon.running = next
-                        if (next) AutoClickService.start(this@OverlayBubbleService)
-                        else AutoClickService.stop(this@OverlayBubbleService)
-                    }
+                    // Gelembung hijau hanya penanda titik; mulai/berhenti dari menu robot.
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> true
@@ -273,6 +268,22 @@ class OverlayBubbleService : Service() {
             gravity = Gravity.CENTER; setPadding(4, 8, 4, 14)
         }
         box.addView(header)
+        box.addView(Button(this).apply {
+            text = "MULAI KLIK"
+            setOnClickListener {
+                clickBubble?.running = true
+                AutoClickService.start(this@OverlayBubbleService)
+                hidePanel()
+            }
+        })
+        box.addView(Button(this).apply {
+            text = "BERHENTI"
+            setOnClickListener {
+                clickBubble?.running = false
+                AutoClickService.stop(this@OverlayBubbleService)
+                hidePanel()
+            }
+        })
         box.addView(Button(this).apply {
             text = "PENGATURAN KECEPATAN"
             setOnClickListener { showSpeedDialog() }
