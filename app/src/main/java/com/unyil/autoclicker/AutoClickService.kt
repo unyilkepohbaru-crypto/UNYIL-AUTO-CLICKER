@@ -23,11 +23,12 @@ class AutoClickService : AccessibilityService() {
         }
     }
 
+    @Suppress("DEPRECATION")
     override fun onServiceConnected() {
         super.onServiceConnected()
         val filter = IntentFilter().apply { addAction(ACTION_START); addAction(ACTION_STOP) }
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(receiver, filter)
+        else registerReceiver(receiver, filter)
     }
 
     private fun clickAgain() {
