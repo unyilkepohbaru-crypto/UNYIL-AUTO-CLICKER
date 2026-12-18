@@ -318,11 +318,25 @@ class OverlayBubbleService : Service() {
     }
 
     private fun showSpeedDialog() {
+        hidePanel()
         val prefs = getSharedPreferences("clicker", MODE_PRIVATE)
         val current = prefs.getLong("interval", 1000L).coerceIn(100L, 5000L)
+
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 12, 24, 8)
+            setPadding(16, 14, 16, 14)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = 22f
+                setStroke(2, Color.rgb(20, 105, 190))
+            }
+        }
+        val header = TextView(this).apply {
+            text = "ATUR KECEPATAN KLIK"
+            textSize = 15f
+            setTextColor(Color.rgb(20, 75, 145))
+            gravity = Gravity.CENTER
+            setPadding(4, 8, 4, 14)
         }
         val valueLabel = TextView(this).apply {
             textSize = 16f
@@ -341,17 +355,37 @@ class OverlayBubbleService : Service() {
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
+        val save = Button(this).apply {
+            text = "SIMPAN KECEPATAN"
+            setOnClickListener {
+                prefs.edit().putLong("interval", 100L + speed.progress * 10L).apply()
+                hidePanel()
+            }
+        }
+        val back = Button(this).apply {
+            text = "KEMBALI"
+            setOnClickListener {
+                hidePanel()
+                showRobotPanel()
+            }
+        }
+        content.addView(header)
         content.addView(valueLabel)
         content.addView(speed)
-        AlertDialog.Builder(this)
-            .setTitle("KECEPATAN KLIK")
-            .setMessage("Geser ke kiri untuk lebih cepat, ke kanan untuk lebih lambat.")
-            .setView(content)
-            .setNegativeButton("BATAL", null)
-            .setPositiveButton("SIMPAN") { _, _ ->
-                prefs.edit().putLong("interval", 100L + speed.progress * 10L).apply()
-            }
-            .show()
+        content.addView(save)
+        content.addView(back)
+
+        val px = if (::robotParams.isInitialized) robotParams.x else 24
+        val py = if (::robotParams.isInitialized) robotParams.y else 240
+        val lp = params(
+            270,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            px.coerceAtMost((resources.displayMetrics.widthPixels - 280).coerceAtLeast(0)),
+            py
+        )
+        panel = content
+        wm.addView(content, lp)
+        attachPanelDraggable(header, content, lp)
     }
 
     private fun hideRobotBubble() {
