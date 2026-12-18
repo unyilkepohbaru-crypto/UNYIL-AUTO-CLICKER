@@ -96,93 +96,166 @@ private class RobotBubbleView(context: android.content.Context) : View(context) 
     }
 }
 
+private class ClickBubbleView(context: android.content.Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    var running = false
+        set(value) { field = value; invalidate() }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val s = minOf(width, height).toFloat()
+        canvas.save()
+        canvas.translate((width - s) / 2f, (height - s) / 2f)
+        canvas.scale(s / 100f, s / 100f)
+        paint.style = Paint.Style.FILL
+        paint.color = if (running) Color.rgb(220, 55, 55) else Color.rgb(25, 170, 95)
+        canvas.drawCircle(50f, 50f, 49f, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 4f
+        paint.color = Color.WHITE
+        canvas.drawCircle(50f, 50f, 43f, paint)
+        canvas.drawCircle(50f, 50f, 29f, paint)
+        canvas.drawCircle(50f, 50f, 14f, paint)
+        paint.style = Paint.Style.FILL
+        if (running) {
+            paint.color = Color.WHITE
+            canvas.drawRoundRect(RectF(38f, 34f, 46f, 66f), 3f, 3f, paint)
+            canvas.drawRoundRect(RectF(54f, 34f, 62f, 66f), 3f, 3f, paint)
+        } else {
+            paint.color = Color.WHITE
+            val path = android.graphics.Path().apply {
+                moveTo(41f, 31f); lineTo(41f, 69f); lineTo(72f, 50f); close()
+            }
+            canvas.drawPath(path, paint)
+        }
+        canvas.restore()
+    }
+}
+
 class OverlayBubbleService : Service() {
     private lateinit var wm: WindowManager
-    private var bubble: View? = null
+    private var robotBubble: View? = null
+    private var clickBubble: ClickBubbleView? = null
     private var panel: View? = null
-    private lateinit var bubbleParams: WindowManager.LayoutParams
-    private var downX = 0f
-    private var downY = 0f
-    private var startX = 0
-    private var startY = 0
+    private lateinit var robotParams: WindowManager.LayoutParams
+    private lateinit var clickParams: WindowManager.LayoutParams
 
-    private fun params(width: Int, height: Int) = WindowManager.LayoutParams(
-        width, height,
-        if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        else WindowManager.LayoutParams.TYPE_PHONE,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-        PixelFormat.TRANSLUCENT
-    ).apply { gravity = Gravity.TOP or Gravity.START; x = 24; y = 240 }
+    private fun params(width: Int, height: Int, x: Int = 24, y: Int = 240) =
+        WindowManager.LayoutParams(
+            width, height,
+            if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START; this.x = x; this.y = y }
 
     override fun onCreate() {
         super.onCreate()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        showBubble()
+        showRobotBubble()
     }
 
-    private fun showBubble() {
-        if (bubble != null) return
-        val icon = RobotBubbleView(this).apply { elevation = 12f }
-        bubbleParams = params(58, 58).apply { width = 58; height = 58 }
-        icon.setOnTouchListener { _, event ->
+    private fun attachDraggable(view: View, lp: WindowManager.LayoutParams, onTap: () -> Unit) {
+        var downX = 0f
+        var downY = 0f
+        var startX = 0
+        var startY = 0
+        view.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX; downY = event.rawY
-                    startX = bubbleParams.x; startY = bubbleParams.y
+                    startX = lp.x; startY = lp.y
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    bubbleParams.x = startX + (event.rawX - downX).toInt()
-                    bubbleParams.y = startY + (event.rawY - downY).toInt()
-                    wm.updateViewLayout(icon, bubbleParams)
+                    lp.x = startX + (event.rawX - downX).toInt()
+                    lp.y = startY + (event.rawY - downY).toInt()
+                    try { wm.updateViewLayout(view, lp) } catch (_: Exception) {}
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (kotlin.math.abs(event.rawX - downX) < 8 && kotlin.math.abs(event.rawY - downY) < 8) showPanel()
+                    if (kotlin.math.abs(event.rawX - downX) < 8 && kotlin.math.abs(event.rawY - downY) < 8) onTap()
                     true
                 }
                 else -> true
             }
         }
-        bubble = icon
-        wm.addView(icon, bubbleParams)
     }
 
-    private fun showPanel() {
+    private fun showRobotBubble() {
+        if (robotBubble != null) return
+        val icon = RobotBubbleView(this).apply { elevation = 12f }
+        robotParams = params(58, 58, 24, 240)
+        robotBubble = icon
+        wm.addView(icon, robotParams)
+        attachDraggable(icon, robotParams) { showRobotPanel() }
+    }
+
+    private fun showClickBubble() {
+        if (clickBubble != null) return
+        val icon = ClickBubbleView(this).apply {
+            elevation = 14f
+            running = getSharedPreferences("clicker", MODE_PRIVATE).getBoolean("running", false)
+        }
+        clickParams = params(62, 62, 24, 320)
+        clickBubble = icon
+        wm.addView(icon, clickParams)
+        attachDraggable(icon, clickParams) {
+            val next = !icon.running
+            icon.running = next
+            getSharedPreferences("clicker", MODE_PRIVATE).edit().putBoolean("running", next).apply()
+            val action = if (next) AutoClickService.ACTION_START else AutoClickService.ACTION_STOP
+            sendBroadcast(Intent(action).setPackage(packageName))
+        }
+    }
+
+    private fun hideClickBubble() {
+        clickBubble?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+        clickBubble = null
+    }
+
+    private fun showRobotPanel() {
         if (panel != null) { hidePanel(); return }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(14, 12, 14, 12)
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.WHITE); cornerRadius = 22f; setStroke(2, Color.rgb(20,105,190))
+                setColor(Color.WHITE); cornerRadius = 22f; setStroke(2, Color.rgb(20, 105, 190))
             }
         }
         box.addView(TextView(this).apply {
-            text = "UNYIL AUTO KLIK"; textSize = 17f; setTextColor(Color.rgb(20,75,145))
+            text = "PENGATUR GELEMBUNG"
+            textSize = 16f; setTextColor(Color.rgb(20, 75, 145))
             gravity = Gravity.CENTER; setPadding(4, 4, 4, 10)
         })
         box.addView(Button(this).apply {
-            text = "▶ MULAI"
-            setOnClickListener { getSharedPreferences("clicker", MODE_PRIVATE).edit().putBoolean("running", true).apply(); sendBroadcast(Intent(AutoClickService.ACTION_START).setPackage(packageName)); hidePanel() }
+            text = "TAMPILKAN GELEMBUNG KLIK"
+            setOnClickListener { showClickBubble(); hidePanel() }
         })
         box.addView(Button(this).apply {
-            text = "■ BERHENTI"
-            setOnClickListener {
-                getSharedPreferences("clicker", MODE_PRIVATE).edit().putBoolean("running", false).apply()
-                sendBroadcast(Intent(AutoClickService.ACTION_STOP).setPackage(packageName)); hidePanel()
-            }
+            text = "SEMBUNYIKAN GELEMBUNG KLIK"
+            setOnClickListener { hideClickBubble(); hidePanel() }
         })
-        box.addView(Button(this).apply { text = "TUTUP PANEL"; setOnClickListener { hidePanel() } })
         box.addView(Button(this).apply {
-            text = "X TUTUP GELEMBUNG"
-            setOnClickListener { hidePanel(); stopSelf() }
+            text = "X TUTUP GELEMBUNG ROBOT"
+            setOnClickListener { hidePanel(); hideRobotBubble() }
+        })
+        box.addView(Button(this).apply {
+            text = "TUTUP MENU"
+            setOnClickListener { hidePanel() }
         })
         panel = box
-        val p = params(230, WindowManager.LayoutParams.WRAP_CONTENT).apply {
-            x = bubbleParams.x.coerceAtMost((resources.displayMetrics.widthPixels - 240).coerceAtLeast(0))
-            y = bubbleParams.y
-        }
+        val px = if (::robotParams.isInitialized) robotParams.x else 24
+        val py = if (::robotParams.isInitialized) robotParams.y else 240
+        val p = params(250, WindowManager.LayoutParams.WRAP_CONTENT,
+            px.coerceAtMost((resources.displayMetrics.widthPixels - 260).coerceAtLeast(0)), py)
         wm.addView(box, p)
+    }
+
+    private fun hideRobotBubble() {
+        robotBubble?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+        robotBubble = null
+        if (clickBubble == null) stopSelf()
     }
 
     private fun hidePanel() {
@@ -190,12 +263,18 @@ class OverlayBubbleService : Service() {
         panel = null
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (robotBubble == null) showRobotBubble()
+        return START_NOT_STICKY
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
+
     override fun onDestroy() {
         hidePanel()
-        bubble?.let { try { wm.removeView(it) } catch (_: Exception) {} }
-        bubble = null
+        hideClickBubble()
+        robotBubble?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+        robotBubble = null
         super.onDestroy()
     }
 }
