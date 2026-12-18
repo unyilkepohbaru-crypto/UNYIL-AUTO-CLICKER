@@ -14,6 +14,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.SeekBar
+import android.app.AlertDialog
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -224,26 +226,18 @@ class OverlayBubbleService : Service() {
             }
         }
         val header = TextView(this).apply {
-            text = "GESER DI SINI • PENGATUR GELEMBUNG"
+            text = "PENGATURAN"
             textSize = 14f; setTextColor(Color.rgb(20, 75, 145))
             gravity = Gravity.CENTER; setPadding(4, 8, 4, 14)
         }
         box.addView(header)
         box.addView(Button(this).apply {
-            text = "TAMPILKAN GELEMBUNG KLIK"
-            setOnClickListener { showClickBubble(); hidePanel() }
+            text = "PENGATURAN KECEPATAN"
+            setOnClickListener { showSpeedDialog() }
         })
         box.addView(Button(this).apply {
-            text = "SEMBUNYIKAN GELEMBUNG KLIK"
-            setOnClickListener { hideClickBubble(); hidePanel() }
-        })
-        box.addView(Button(this).apply {
-            text = "X TUTUP GELEMBUNG ROBOT"
+            text = "TUTUP GELEMBUNG ROBOT"
             setOnClickListener { hidePanel(); hideRobotBubble() }
-        })
-        box.addView(Button(this).apply {
-            text = "TUTUP MENU"
-            setOnClickListener { hidePanel() }
         })
         panel = box
         val px = if (::robotParams.isInitialized) robotParams.x else 24
@@ -279,6 +273,43 @@ class OverlayBubbleService : Service() {
                 else -> true
             }
         }
+    }
+
+    private fun showSpeedDialog() {
+        val prefs = getSharedPreferences("clicker", MODE_PRIVATE)
+        val current = prefs.getLong("interval", 1000L).coerceIn(100L, 5000L)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 12, 24, 8)
+        }
+        val valueLabel = TextView(this).apply {
+            textSize = 16f
+            setTextColor(Color.BLACK)
+            gravity = Gravity.CENTER
+            text = "Jeda klik: ${current} ms"
+        }
+        val speed = SeekBar(this).apply {
+            max = 490
+            progress = ((current - 100L) / 10L).toInt()
+        }
+        speed.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                valueLabel.text = "Jeda klik: ${100 + progress * 10} ms"
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+        content.addView(valueLabel)
+        content.addView(speed)
+        AlertDialog.Builder(this)
+            .setTitle("KECEPATAN KLIK")
+            .setMessage("Geser ke kiri untuk lebih cepat, ke kanan untuk lebih lambat.")
+            .setView(content)
+            .setNegativeButton("BATAL", null)
+            .setPositiveButton("SIMPAN") { _, _ ->
+                prefs.edit().putLong("interval", 100L + speed.progress * 10L).apply()
+            }
+            .show()
     }
 
     private fun hideRobotBubble() {
