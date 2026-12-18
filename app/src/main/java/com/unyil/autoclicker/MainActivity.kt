@@ -41,7 +41,7 @@ class MainActivity : Activity() {
         yInput = field(root, "Posisi Y (piksel)", "800")
 
         root.addView(Button(this).apply {
-            text = "TAMPILKAN GELEMBUNG ROBOT"
+            text = "AKTIFKAN DUA GELEMBUNG"
             setOnClickListener {
                 if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this@MainActivity)) {
                     val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -52,7 +52,7 @@ class MainActivity : Activity() {
                         Toast.LENGTH_LONG).show()
                 } else {
                     startService(Intent(this@MainActivity, OverlayBubbleService::class.java))
-                    Toast.makeText(this@MainActivity, "Gelembung UNYIL AUTO KLIK aktif.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "Gelembung robot dan gelembung klik langsung muncul.", Toast.LENGTH_SHORT).show()
                 }
             }
         }, matchWrap())
