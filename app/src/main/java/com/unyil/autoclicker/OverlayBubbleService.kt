@@ -93,7 +93,7 @@ class OverlayBubbleService : Service() {
         })
         box.addView(Button(this).apply {
             text = "▶ MULAI"
-            setOnClickListener { sendBroadcast(Intent(AutoClickService.ACTION_START).setPackage(packageName)); hidePanel() }
+            setOnClickListener { getSharedPreferences("clicker", MODE_PRIVATE).edit().putBoolean("running", true).apply(); sendBroadcast(Intent(AutoClickService.ACTION_START).setPackage(packageName)); hidePanel() }
         })
         box.addView(Button(this).apply {
             text = "■ BERHENTI"
