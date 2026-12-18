@@ -54,8 +54,7 @@ class MainActivity : Activity() {
                     startActivity(intent)
                     Toast.makeText(this@MainActivity, "Izinkan tampil di atas aplikasi lain, lalu kembali dan tekan tombol ini lagi.", Toast.LENGTH_LONG).show()
                 } else {
-                    if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(Intent(this@MainActivity, OverlayBubbleService::class.java))
-                    else startService(Intent(this@MainActivity, OverlayBubbleService::class.java))
+                    startService(Intent(this@MainActivity, OverlayBubbleService::class.java))
                     Toast.makeText(this@MainActivity, "Gelembung UNYIL AUTO KLIK aktif.", Toast.LENGTH_SHORT).show()
                 }
             }
